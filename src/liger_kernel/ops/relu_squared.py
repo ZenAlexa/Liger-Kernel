@@ -50,6 +50,9 @@ def _relu_squared_backward_kernel(
     X_ptr += row_idx * X_stride
 
     dy_row = tl.load(dY_ptr + col_offsets, mask=mask, other=0)
+    if dy_row.dtype == tl.float16:
+        # Doubling a loss-scaled gradient can overflow before multiplication by ReLU(x).
+        dy_row = dy_row.to(tl.float32)
     x_row = tl.load(X_ptr + col_offsets, mask=mask, other=0)
 
     # d/dx[relu(x)^2] = 2 * relu(x) = 2 * x * (x > 0)

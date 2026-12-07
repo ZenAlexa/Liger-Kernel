@@ -39,6 +39,7 @@ class TorchReLUSquared(torch.nn.Module):
     "dtype, atol, rtol",
     [
         (torch.float32, 1e-5, 1e-5),
+        (torch.float16, 0, 0),
         pytest.param(
             torch.bfloat16,
             1e-1,
@@ -52,6 +53,7 @@ class TorchReLUSquared(torch.nn.Module):
 )
 def test_liger_relu_squared_correctness(shape, dtype, atol, rtol):
     _input = torch.randn(*shape, device=device, dtype=dtype)
+    _input.view(-1)[:2] = _input.new_tensor([0.25, 2**-24])
 
     x1 = _input.clone().requires_grad_(True)
     x2 = _input.clone().requires_grad_(True)
@@ -66,6 +68,8 @@ def test_liger_relu_squared_correctness(shape, dtype, atol, rtol):
 
     # Backward
     grad_output = torch.randn_like(_input)
+    # Both gradients fit in FP16; an intermediate can overflow or round to zero.
+    grad_output.view(-1)[:2] = grad_output.new_tensor([32768.0, 0.5])
     torch_output.backward(grad_output)
     liger_output.backward(grad_output)
     assert_verbose_allclose(x1.grad, x2.grad, rtol=rtol, atol=atol, extra_info="[input.grad]")
